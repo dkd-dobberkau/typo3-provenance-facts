@@ -16,9 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The "Fact" button of the rich text editor refuses an id that is already in
-  use (status 409, message at the id field) instead of letting the DataHandler
-  rename it, so the Fact URI stays the one the editor chose. Ids stay unique
+- A fact whose id is already in use is refused instead of renamed, so the
+  Fact URI stays the one the editor chose: the "Fact" button of the rich text
+  editor answers 409 with a message at the id field, and saving through the
+  regular form or any other DataHandler call fails with an error message
+  (hook `RefuseTakenFactId`). Ids stay unique
   across the installation, which is stricter than the per-site uniqueness the
   specification asks for.
 - `/.well-known/content-provenance/facts/{factId}` resolves the id within the

@@ -90,21 +90,44 @@ final class FactsTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function factIdsAreKeptUnique(): void
+    public function takenFactIdIsRefusedInsteadOfRenamed(): void
+    {
+        $dataHandler = $this->dataHandler([
+            'NEW1' => ['pid' => 1, 'content_uid' => 1, 'fact_id' => 'Revenue-2025', 'quote' => 'x', 'subject' => 'https://example.org', 'predicate' => 'name'],
+        ]);
+
+        self::assertArrayNotHasKey('NEW1', $dataHandler->substNEWwithIDs);
+        self::assertStringContainsString('"revenue-2025" is already used', implode(' ', $dataHandler->errorLog));
+    }
+
+    #[Test]
+    public function factKeepingItsOwnIdIsSaved(): void
+    {
+        $dataHandler = $this->dataHandler([1 => ['fact_id' => 'revenue-2025', 'quote' => '12.4 million']]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        self::assertSame('12.4 million', BackendUtility::getRecord('tx_provenancefacts_fact', 1)['quote']);
+    }
+
+    #[Test]
+    public function freeFactIdIsSavedUnchanged(): void
+    {
+        $dataHandler = $this->dataHandler([
+            'NEW1' => ['pid' => 1, 'content_uid' => 1, 'fact_id' => 'founding-year', 'quote' => 'x', 'subject' => 'https://example.org', 'predicate' => 'name'],
+        ]);
+
+        self::assertSame('founding-year', BackendUtility::getRecord('tx_provenancefacts_fact', (int)$dataHandler->substNEWwithIDs['NEW1'])['fact_id']);
+    }
+
+    private function dataHandler(array $facts): DataHandler
     {
         $backendUser = $this->setUpBackendUser(1);
         $GLOBALS['LANG'] = $this->get(LanguageServiceFactory::class)->createFromUserPreferences($backendUser);
         $dataHandler = GeneralUtility::makeInstance(DataHandler::class);
-        $dataHandler->start([
-            'tx_provenancefacts_fact' => [
-                'NEW1' => ['pid' => 1, 'content_uid' => 1, 'fact_id' => 'Revenue-2025', 'quote' => 'x', 'subject' => 'https://example.org', 'predicate' => 'name'],
-            ],
-        ], []);
+        $dataHandler->start(['tx_provenancefacts_fact' => $facts], []);
         $dataHandler->process_datamap();
 
-        $created = BackendUtility::getRecord('tx_provenancefacts_fact', (int)$dataHandler->substNEWwithIDs['NEW1']);
-        self::assertNotSame('revenue-2025', $created['fact_id']);
-        self::assertStringStartsWith('revenue-2025', $created['fact_id']);
+        return $dataHandler;
     }
 
     private function request(string $url): ResponseInterface

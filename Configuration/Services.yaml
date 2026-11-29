@@ -22,3 +22,7 @@ services:
 
   CmsProvenance\ProvenanceFacts\Backend\Controller\FactsModuleController:
     public: true
+
+  # Instantiated by the DataHandler through GeneralUtility::makeInstance
+  CmsProvenance\ProvenanceFacts\Hook\RefuseTakenFactId:
+    public: true

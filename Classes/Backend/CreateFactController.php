@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace CmsProvenance\ProvenanceFacts\Backend;
 
+use CmsProvenance\ProvenanceFacts\Domain\Service\FactIdRegistry;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
-use TYPO3\CMS\Core\Database\Connection;
-use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Http\JsonResponse;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -24,7 +23,7 @@ final class CreateFactController
     private const CONFIDENCE = ['asserted', 'estimated', 'measured'];
 
     public function __construct(
-        private readonly ConnectionPool $connectionPool,
+        private readonly FactIdRegistry $factIdRegistry,
     ) {}
 
     public function createAction(ServerRequestInterface $request): ResponseInterface
@@ -41,7 +40,7 @@ final class CreateFactController
         }
         // Refuse rather than let the DataHandler rename the id: the editor chose
         // the Fact URI, and a silent change would break links to it.
-        if ($this->isTaken($input['factId'])) {
+        if ($this->factIdRegistry->isTaken($input['factId'])) {
             return new JsonResponse(['errors' => ['factId' => 'This id is already used. Choose another one.']], 409);
         }
 
@@ -65,35 +64,13 @@ final class CreateFactController
         $dataHandler->process_datamap();
 
         $uid = (int)($dataHandler->substNEWwithIDs['NEWfact'] ?? 0);
-        // The error log also carries notices (for example a fact id made unique),
-        // so only a missing record counts as failure.
+        // The error log may also carry notices, so only a missing record counts
+        // as failure; a taken id is refused by RefuseTakenFactId and lands here.
         if ($uid === 0) {
             return new JsonResponse(['errors' => ['general' => implode(' ', $dataHandler->errorLog) ?: 'The fact could not be saved.']], 403);
         }
 
         return new JsonResponse(['uid' => $uid, 'factId' => (string)BackendUtility::getRecord(self::TABLE, $uid)['fact_id']]);
-    }
-
-    /**
-     * Whether another fact, in any state and on any site, already uses the id.
-     * The TCA keeps fact ids unique across the installation ("unique"), which is
-     * stricter than the per-site uniqueness the specification asks for; TYPO3
-     * offers per-site uniqueness only for slug fields.
-     */
-    private function isTaken(string $factId): bool
-    {
-        $queryBuilder = $this->connectionPool->getQueryBuilderForTable(self::TABLE);
-        $queryBuilder->getRestrictions()->removeAll();
-
-        return (int)$queryBuilder
-            ->count('uid')
-            ->from(self::TABLE)
-            ->where(
-                $queryBuilder->expr()->eq('fact_id', $queryBuilder->createNamedParameter($factId)),
-                $queryBuilder->expr()->eq('deleted', $queryBuilder->createNamedParameter(0, Connection::PARAM_INT))
-            )
-            ->executeQuery()
-            ->fetchOne() > 0;
     }
 
     /**
