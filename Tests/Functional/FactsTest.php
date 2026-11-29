@@ -67,6 +67,21 @@ final class FactsTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function duplicateFactIdIsResolvedWithinTheRequestingSite(): void
+    {
+        // Imported directly, bypassing the DataHandler that keeps ids unique.
+        $this->importCSVDataSet(__DIR__ . '/Fixtures/SecondSite.csv');
+        $this->get(SiteWriter::class)->createNewBasicSite('second', 3, 'http://second.localhost/');
+
+        $first = json_decode($this->body($this->request('http://localhost/.well-known/content-provenance/facts/revenue-2025')), false, 512, JSON_THROW_ON_ERROR);
+        $second = json_decode($this->body($this->request('http://second.localhost/.well-known/content-provenance/facts/revenue-2025')), false, 512, JSON_THROW_ON_ERROR);
+
+        self::assertSame('12.4 million EUR', $first->target->selector[1]->exact);
+        self::assertSame('9 million EUR', $second->target->selector[1]->exact);
+        self::assertSame('http://second.localhost/', $second->target->source);
+    }
+
+    #[Test]
     public function hiddenFactsAndFactsOnHiddenPagesAreNotPublished(): void
     {
         self::assertSame(404, $this->request('http://localhost/.well-known/content-provenance/facts/draft-fact')->getStatusCode());

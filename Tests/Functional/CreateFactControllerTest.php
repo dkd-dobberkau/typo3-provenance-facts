@@ -44,12 +44,16 @@ final class CreateFactControllerTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function takenFactIdIsMadeUniqueAndReported(): void
+    public function factIdTakenOnTheSameSiteIsRefused(): void
     {
-        $result = json_decode((string)$this->create(['factId' => 'revenue-2025'])->getBody(), true);
+        $connection = $this->getConnectionPool()->getConnectionForTable('tx_provenancefacts_fact');
+        $before = $connection->count('*', 'tx_provenancefacts_fact', []);
 
-        self::assertNotSame('revenue-2025', $result['factId']);
-        self::assertStringStartsWith('revenue-2025', $result['factId']);
+        $response = $this->create(['factId' => 'revenue-2025']);
+
+        self::assertSame(409, $response->getStatusCode());
+        self::assertArrayHasKey('factId', json_decode((string)$response->getBody(), true)['errors']);
+        self::assertSame($before, $connection->count('*', 'tx_provenancefacts_fact', []));
     }
 
     #[Test]

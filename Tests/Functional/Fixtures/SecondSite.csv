@@ -1,0 +1,12 @@
+"pages"
+,"uid","pid","title","slug","doktype","is_siteroot","hidden","provenance_document_uid"
+,3,0,"Second root","/",1,1,0,3
+"tx_provenance_document"
+,"uid","pid","document_uri","first_published_at","last_substantive_revision_at","authors"
+,3,3,"urn:uuid:00000000-0000-4000-8000-000000000003",1778749200,1778752800,"1"
+"tt_content"
+,"uid","pid","CType","colPos","sorting","bodytext","provenance_facts"
+,3,3,"text",0,256,"<p>Revenue grew to 9 million EUR in 2025.</p>",1
+"tx_provenancefacts_fact"
+,"uid","pid","content_uid","sorting","hidden","fact_id","quote","subject","predicate","object_literal","source_url","confidence","crdate"
+,4,3,3,256,0,"revenue-2025","9 million EUR","https://example.com/company","revenue","9000000","","measured",1794560400

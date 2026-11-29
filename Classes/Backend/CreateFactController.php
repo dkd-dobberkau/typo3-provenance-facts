@@ -7,6 +7,8 @@ namespace CmsProvenance\ProvenanceFacts\Backend;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
+use TYPO3\CMS\Core\Database\Connection;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Http\JsonResponse;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -21,6 +23,10 @@ final class CreateFactController
     private const TABLE = 'tx_provenancefacts_fact';
     private const CONFIDENCE = ['asserted', 'estimated', 'measured'];
 
+    public function __construct(
+        private readonly ConnectionPool $connectionPool,
+    ) {}
+
     public function createAction(ServerRequestInterface $request): ResponseInterface
     {
         $input = $this->input($request);
@@ -32,6 +38,11 @@ final class CreateFactController
         $content = BackendUtility::getRecord('tt_content', (int)$input['contentUid']);
         if ($content === null) {
             return new JsonResponse(['errors' => ['contentUid' => 'Content element not found. Save the element first.']], 404);
+        }
+        // Refuse rather than let the DataHandler rename the id: the editor chose
+        // the Fact URI, and a silent change would break links to it.
+        if ($this->isTaken($input['factId'])) {
+            return new JsonResponse(['errors' => ['factId' => 'This id is already used. Choose another one.']], 409);
         }
 
         $dataHandler = GeneralUtility::makeInstance(DataHandler::class);
@@ -61,6 +72,28 @@ final class CreateFactController
         }
 
         return new JsonResponse(['uid' => $uid, 'factId' => (string)BackendUtility::getRecord(self::TABLE, $uid)['fact_id']]);
+    }
+
+    /**
+     * Whether another fact, in any state and on any site, already uses the id.
+     * The TCA keeps fact ids unique across the installation ("unique"), which is
+     * stricter than the per-site uniqueness the specification asks for; TYPO3
+     * offers per-site uniqueness only for slug fields.
+     */
+    private function isTaken(string $factId): bool
+    {
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable(self::TABLE);
+        $queryBuilder->getRestrictions()->removeAll();
+
+        return (int)$queryBuilder
+            ->count('uid')
+            ->from(self::TABLE)
+            ->where(
+                $queryBuilder->expr()->eq('fact_id', $queryBuilder->createNamedParameter($factId)),
+                $queryBuilder->expr()->eq('deleted', $queryBuilder->createNamedParameter(0, Connection::PARAM_INT))
+            )
+            ->executeQuery()
+            ->fetchOne() > 0;
     }
 
     /**

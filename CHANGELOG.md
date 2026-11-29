@@ -16,6 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The "Fact" button of the rich text editor refuses an id that is already in
+  use (status 409, message at the id field) instead of letting the DataHandler
+  rename it, so the Fact URI stays the one the editor chose. Ids stay unique
+  across the installation, which is stricter than the per-site uniqueness the
+  specification asks for.
+- `/.well-known/content-provenance/facts/{factId}` resolves the id within the
+  requesting site, so duplicates created outside the DataHandler (imports,
+  direct SQL) no longer answer 404 on one of the sites.
+  `FactRepository::findPublishedById()` takes a site filter as second argument.
 - Facts no longer raise the conformance level themselves; the signing
   extension sets it from the finished record.
 

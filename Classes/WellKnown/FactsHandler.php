@@ -40,8 +40,10 @@ final readonly class FactsHandler implements WellKnownHandlerInterface
     public function handle(ServerRequestInterface $request, string $remainder): ResponseInterface
     {
         $site = $request->getAttribute('site');
-        $found = preg_match('/^[a-z0-9_-]+$/', $remainder) === 1 ? $this->factRepository->findPublishedById($remainder) : null;
-        if (!$site instanceof Site || $found === null || !$this->belongsTo($found['pageUid'], $site)) {
+        $found = $site instanceof Site && preg_match('/^[a-z0-9_-]+$/', $remainder) === 1
+            ? $this->factRepository->findPublishedById($remainder, fn(int $pageUid): bool => $this->belongsTo($pageUid, $site))
+            : null;
+        if ($found === null) {
             return new JsonResponse(['error' => 'unknown fact'], 404);
         }
 

@@ -56,24 +56,29 @@ final readonly class FactRepository
     }
 
     /**
+     * @param callable(int): bool $isOnSite whether a page uid belongs to the requesting site
      * @return array{fact: Fact, pageUid: int}|null
      */
-    public function findPublishedById(string $factId): ?array
+    public function findPublishedById(string $factId, callable $isOnSite): ?array
     {
         $queryBuilder = $this->publishedFacts();
-        $row = $queryBuilder
+        $rows = $queryBuilder
             ->andWhere($queryBuilder->expr()->eq('f.fact_id', $queryBuilder->createNamedParameter($factId)))
-            ->setMaxResults(1)
+            ->orderBy('f.uid')
             ->executeQuery()
-            ->fetchAssociative();
+            ->fetchAllAssociative();
 
+        // Ids are unique per site, so other sites may use the same id.
         // The query checks the fact's own page; hiding and access restrictions
         // of the pages above it must keep it off the public endpoint as well.
-        if ($row === false || !$this->publicPageRepository->isPublic((int)$row['page_uid'], $GLOBALS['EXEC_TIME'] ?? time())) {
-            return null;
+        foreach ($rows as $row) {
+            $pageUid = (int)$row['page_uid'];
+            if ($isOnSite($pageUid) && $this->publicPageRepository->isPublic($pageUid, $GLOBALS['EXEC_TIME'] ?? time())) {
+                return ['fact' => $this->map($row), 'pageUid' => $pageUid];
+            }
         }
 
-        return ['fact' => $this->map($row), 'pageUid' => (int)$row['page_uid']];
+        return null;
     }
 
     private function publishedFacts(): QueryBuilder
